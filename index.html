@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-900 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Network Installation Planning Using MST</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                            900: '#14532d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Leaflet CSS & JS (OpenStreetMap) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Custom scrollbar for dense tables and panels */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+        /* Leaflet dark theme & custom tooltip styling */
+        .leaflet-container {
+            background: #0f172a !important;
+            font-family: inherit;
+        }
+        /* Optional dark filter on OSM tiles without needing third-party API keys */
+        .osm-dark-tiles .leaflet-tile-pane {
+            filter: invert(92%) hue-rotate(180deg) brightness(92%) contrast(95%);
+        }
+        .leaflet-control-attribution {
+            background: rgba(15, 23, 42, 0.88) !important;
+            color: #94a3b8 !important;
+            font-size: 10px !important;
+        }
+        .leaflet-control-attribution a {
+            color: #34d399 !important;
+        }
+        .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+            background: rgba(15, 23, 42, 0.95) !important;
+            color: #f1f5f9 !important;
+            border: 1px solid #334155;
+            backdrop-filter: blur(8px);
+        }
+        .node-label-tooltip {
+            background: rgba(15, 23, 42, 0.9) !important;
+            border: 1px solid rgba(51, 65, 85, 0.85) !important;
+            color: #f8fafc !important;
+            font-size: 10px !important;
+            font-weight: 500 !important;
+            padding: 1px 5px !important;
+            border-radius: 4px !important;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45) !important;
+            white-space: nowrap;
+        }
+        .node-label-tooltip::before {
+            display: none !important;
+        }
+        /* Hide number spin buttons cleanly while keeping numeric input */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="h-full font-sans antialiased flex flex-col min-h-screen bg-slate-950 text-slate-100 overflow-x-hidden">
+
+    <!-- Header / Navbar -->
+    <header class="bg-slate-900/90 backdrop-blur border-b border-slate-800 sticky top-0 z-[1000] px-4 lg:px-8 py-3">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="p-2.5 bg-gradient-to-tr from-emerald-600 to-teal-500 rounded-xl shadow-lg shadow-emerald-500/20 text-white">
+                    <i data-lucide="network" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg lg:text-xl text-white tracking-tight flex items-center gap-2">
+                        Network Installation Planning Using MST
+                        <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">CSV Upload Mode</span>
+                    </h1>
+                    <p class="text-xs text-slate-400">Shortest Transportation / Cable Network Infrastructure Optimization Using MST</p>
+                </div>
+            </div>
+
+            <!-- Header Quick Actions -->
+            <div class="flex items-center gap-2 flex-wrap">
+                <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition flex items-center gap-1.5 shadow-md shadow-emerald-600/20">
+                    <i data-lucide="upload" class="w-4 h-4"></i>
+                    <span>Upload CSV</span>
+                    <input type="file" id="csvFileInput" accept=".csv" class="hidden">
+                </label>
+                <button id="btnClearData" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 transition flex items-center gap-1.5">
+                    <i data-lucide="trash-2" class="w-4 h-4 text-rose-400"></i>
+                    <span>Clear Data</span>
+                </button>
+                <button id="btnExportCSV" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 transition flex items-center gap-1.5">
+                    <i data-lucide="download" class="w-4 h-4 text-emerald-400"></i>
+                    <span>Export MST Results</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left Controls Sidebar (4 Cols) -->
+        <aside class="lg:col-span-4 flex flex-col gap-5">
+            
+            <!-- Filter & Parameter Panel -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-col gap-4">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <h2 class="font-semibold text-sm text-white flex items-center gap-2">
+                        <i data-lucide="sliders" class="w-4 h-4 text-emerald-400"></i>
+                        Parameters & Data Filters
+                    </h2>
+                    <span id="activeNodeCountBadge" class="text-xs px-2 py-0.5 rounded-md bg-slate-800 text-slate-400 font-mono">0 Active Nodes</span>
+                </div>
+
+                <!-- Select City (Populated dynamically from uploaded CSV) -->
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1.5">Region / City</label>
+                    <select id="selectCity" disabled class="w-full bg-slate-950 border border-slate-700 text-slate-100 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none disabled:opacity-50">
+                        <option value="ALL" selected>No CSV Uploaded</option>
+                    </select>
+                </div>
+
+                <!-- Select Category (Populated dynamically from uploaded CSV) -->
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1.5">Destination Category</label>
+                    <select id="selectCategory" disabled class="w-full bg-slate-950 border border-slate-700 text-slate-100 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none disabled:opacity-50">
+                        <option value="ALL" selected>All Categories</option>
+                    </select>
+                </div>
+
+                <!-- Manual Custom Estimated Cost per km -->
+                <div>
+                    <label for="inputCostPerKm" class="block text-xs font-medium text-slate-300 mb-1.5">Estimated Cost per km (Million IDR)</label>
+                    <div class="relative flex items-center">
+                        <span class="absolute left-3 text-xs font-mono text-slate-400 pointer-events-none">IDR</span>
+                        <input
+                            type="number"
+                            id="inputCostPerKm"
+                            min="0"
+                            step="any"
+                            value="50"
+                            placeholder="Enter cost per km"
+                            class="w-full bg-slate-950 border border-slate-700 text-emerald-400 font-mono font-semibold rounded-xl pl-11 pr-16 py-2 text-xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:outline-none"
+                        >
+                        <span class="absolute right-3 text-[11px] font-mono text-slate-400 pointer-events-none">M / km</span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-1">Type any custom rate per kilometer (e.g., 25, 75.5, or 120).</p>
+                </div>
+
+                <!-- Visual Toggles -->
+                <div class="pt-2 border-t border-slate-800 flex flex-wrap gap-4 text-xs">
+                    <label class="flex items-center gap-2 cursor-pointer text-slate-300">
+                        <input type="checkbox" id="chkShowLabels" checked class="rounded accent-emerald-500">
+                        <span>Show Location Labels</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- List Nodes Selection (Manual Node Checklist) -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-col flex-1 max-h-[420px]">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+                    <h2 class="font-semibold text-sm text-white flex items-center gap-2">
+                        <i data-lucide="map-pin" class="w-4 h-4 text-emerald-400"></i>
+                        Select Vertex Nodes (V)
+                    </h2>
+                    <div class="flex gap-2">
+                        <button id="btnSelectAll" class="text-[11px] text-emerald-400 hover:underline">Select All</button>
+                        <span class="text-slate-600">|</span>
+                        <button id="btnDeselectAll" class="text-[11px] text-slate-400 hover:underline">Clear All</button>
+                    </div>
+                </div>
+
+                <div class="py-2">
+                    <div class="relative">
+                        <input type="text" id="searchNodeInput" placeholder="Search place name..." class="w-full bg-slate-950 border border-slate-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+                        <i data-lucide="search" class="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-500"></i>
+                    </div>
+                </div>
+
+                <div id="nodesChecklist" class="flex-1 overflow-y-auto pr-1 space-y-1.5 mt-1 text-xs">
+                    <div class="p-4 text-center text-slate-500 italic">Upload a CSV file to load vertex nodes</div>
+                </div>
+            </div>
+
+        </aside>
+
+        <!-- Right Content Area (8 Cols) -->
+        <section class="lg:col-span-8 flex flex-col gap-6">
+            
+            <!-- Summary KPI Cards -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg flex flex-col justify-between">
+                    <span class="text-xs font-medium text-slate-400 flex items-center gap-1.5">
+                        <i data-lucide="circle-dot" class="w-3.5 h-3.5 text-emerald-400"></i>
+                        Connected Vertices (V)
+                    </span>
+                    <div class="mt-2 flex items-baseline gap-1">
+                        <span id="kpiNodesCount" class="text-2xl font-bold font-mono text-white">0</span>
+                        <span class="text-xs text-slate-500">locations</span>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg flex flex-col justify-between">
+                    <span class="text-xs font-medium text-slate-400 flex items-center gap-1.5">
+                        <i data-lucide="git-commit" class="w-3.5 h-3.5 text-cyan-400"></i>
+                        MST Edges (V - 1)
+                    </span>
+                    <div class="mt-2 flex items-baseline gap-1">
+                        <span id="kpiEdgesCount" class="text-2xl font-bold font-mono text-cyan-400">0</span>
+                        <span class="text-xs text-slate-500">links</span>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg flex flex-col justify-between">
+                    <span class="text-xs font-medium text-slate-400 flex items-center gap-1.5">
+                        <i data-lucide="ruler" class="w-3.5 h-3.5 text-amber-400"></i>
+                        Total MST Length
+                    </span>
+                    <div class="mt-2 flex items-baseline gap-1">
+                        <span id="kpiTotalDist" class="text-2xl font-bold font-mono text-amber-400">0.00</span>
+                        <span class="text-xs text-slate-500">km</span>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg flex flex-col justify-between">
+                    <span class="text-xs font-medium text-slate-400 flex items-center gap-1.5">
+                        <i data-lucide="coins" class="w-3.5 h-3.5 text-emerald-400"></i>
+                        Estimated Total Cost
+                    </span>
+                    <div class="mt-2 flex items-baseline gap-1">
+                        <span id="kpiTotalCost" class="text-xl font-bold font-mono text-emerald-400">IDR 0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- OpenStreetMap Interactive Graph Visualizer -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-col relative overflow-hidden">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-2 border-b border-slate-800">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="map" class="w-4 h-4 text-emerald-400"></i>
+                        <h2 class="font-semibold text-sm text-white">MST Geospatial Graph Visualization (OpenStreetMap)</h2>
+                    </div>
+                    <div class="flex items-center gap-3 text-xs text-slate-400">
+                        <select id="selectMapStyle" class="bg-slate-950 border border-slate-700 text-slate-200 rounded-lg px-2 py-1 text-[11px] focus:outline-none focus:border-emerald-500">
+                            <option value="standard" selected>OSM Standard</option>
+                            <option value="dark">OSM Dark Filter</option>
+                        </select>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> Destination</span>
+                        <span class="flex items-center gap-1"><span class="w-4 h-1 rounded bg-emerald-400 inline-block"></span> Selected MST Edge</span>
+                    </div>
+                </div>
+
+                <!-- Map Container -->
+                <div id="mapWrapper" class="w-full h-[460px] bg-slate-950 rounded-xl relative overflow-hidden border border-slate-800/80">
+                    <div id="osmMap" class="w-full h-full z-10"></div>
+
+                    <!-- Empty State Overlay -->
+                    <div id="emptyMapOverlay" class="absolute inset-0 z-[400] bg-slate-950/75 backdrop-blur-[2px] flex flex-col items-center justify-center text-center p-6 pointer-events-none">
+                        <div class="p-3 rounded-2xl bg-slate-900 border border-slate-700 text-emerald-400 mb-3">
+                            <i data-lucide="file-spreadsheet" class="w-7 h-7"></i>
+                        </div>
+                        <p class="text-sm font-semibold text-slate-200">No CSV Dataset Loaded</p>
+                        <p class="text-xs text-slate-400 mt-1 max-w-sm">Click <span class="text-emerald-400 font-medium">Upload CSV</span> in the top bar to load locations with <span class="font-mono text-slate-300">Lat</span> and <span class="font-mono text-slate-300">Long</span> columns.</p>
+                    </div>
+
+                    <!-- Fit Bounds Button -->
+                    <button id="btnFitMap" title="Fit All Nodes to View" class="absolute bottom-6 left-3 z-[500] px-2.5 py-1.5 bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 rounded-lg shadow-lg text-xs flex items-center gap-1.5 backdrop-blur transition">
+                        <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-emerald-400"></i>
+                        <span>Fit View</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- MST Edges Table & Export -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-col gap-4">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+                    <div>
+                        <h2 class="font-semibold text-sm text-white flex items-center gap-2">
+                            <i data-lucide="list-tree" class="w-4 h-4 text-emerald-400"></i>
+                            Selected MST Edges (Shortest Order)
+                        </h2>
+                        <p class="text-xs text-slate-400">Total <span id="tableEdgeCount" class="text-emerald-400 font-mono">0</span> optimal infrastructure links</p>
+                    </div>
+                    <div class="text-xs text-slate-400">
+                        Complete Graph Edge Savings: <span id="kpiSavings" class="text-emerald-400 font-bold font-mono">0%</span>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto max-h-[320px]">
+                    <table class="w-full text-left text-xs border-collapse">
+                        <thead class="bg-slate-950 text-slate-400 sticky top-0 border-b border-slate-800">
+                            <tr>
+                                <th class="p-2.5 font-medium">No</th>
+                                <th class="p-2.5 font-medium">Origin Vertex (u)</th>
+                                <th class="p-2.5 font-medium">Destination Vertex (v)</th>
+                                <th class="p-2.5 font-medium text-right">Distance (km)</th>
+                                <th class="p-2.5 font-medium text-right">Est. Cost</th>
+                            </tr>
+                        </thead>
+                        <tbody id="mstTableBody" class="divide-y divide-slate-800/60 font-mono text-slate-300">
+                            <tr><td colspan="5" class="p-4 text-center text-slate-500 italic">Upload a CSV file and select at least 2 vertices to compute MST</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Notification Toast Container -->
+    <div id="toast" class="fixed bottom-5 right-5 hidden bg-emerald-600 text-white px-4 py-3 rounded-xl shadow-2xl text-xs flex items-center gap-2 z-[2000]">
+        <i data-lucide="check-circle" class="w-4 h-4"></i>
+        <span id="toastMsg">Success message</span>
+    </div>
+
+    <!-- JAVASCRIPT LOGIC (CSV-DRIVEN ONLY, NO EMBEDDED DATASET) -->
+    <script>
+        // Application State (Starts completely empty until CSV is uploaded)
+        let allDestinations = [];
+        let selectedNodeIds = new Set();
+        let currentCity = 'ALL';
+        let currentCategory = 'ALL';
+        let costPerKm = 50; // Million IDR per km
+        let showLabels = true;
+        let mstEdgesResult = [];
+
+        // Leaflet OSM Map Variables
+        let osmMap = null;
+        let osmTileLayer = null;
+        let mstEdgesLayer = null;
+        let nodesLayer = null;
+
+        const OSM_TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+        const OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+
+        // Initialize Application on Page Load
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            initOsmMap();
+            setupEventListeners();
+            updateMstCalculations(false);
+        });
+
+        // Initialize OpenStreetMap via Leaflet
+        function initOsmMap() {
+            osmMap = L.map('osmMap', {
+                center: [-2.5489, 118.0149],
+                zoom: 5,
+                zoomControl: true
+            });
+
+            osmTileLayer = L.tileLayer(OSM_TILE_URL, {
+                attribution: OSM_ATTRIBUTION,
+                maxZoom: 19
+            }).addTo(osmMap);
+
+            mstEdgesLayer = L.layerGroup().addTo(osmMap);
+            nodesLayer = L.layerGroup().addTo(osmMap);
+        }
+
+        // Setup UI Event Listeners
+        function setupEventListeners() {
+            // Select City
+            document.getElementById('selectCity').addEventListener('change', (e) => {
+                currentCity = e.target.value;
+                applyFilterAndRecompute();
+            });
+
+            // Select Category
+            document.getElementById('selectCategory').addEventListener('change', (e) => {
+                currentCategory = e.target.value;
+                applyFilterAndRecompute();
+            });
+
+            // Map Style Switcher (Pure OSM Standard vs CSS Dark Filter)
+            document.getElementById('selectMapStyle').addEventListener('change', (e) => {
+                const wrapper = document.getElementById('mapWrapper');
+                if (e.target.value === 'dark') {
+                    wrapper.classList.add('osm-dark-tiles');
+                } else {
+                    wrapper.classList.remove('osm-dark-tiles');
+                }
+            });
+
+            // Fit Bounds Button
+            document.getElementById('btnFitMap').addEventListener('click', () => {
+                fitMapToNodes();
+            });
+
+            // Manual Cost per km Input
+            const costInput = document.getElementById('inputCostPerKm');
+            costInput.addEventListener('input', (e) => {
+                const rawVal = parseFloat(e.target.value);
+                costPerKm = (!isNaN(rawVal) && rawVal >= 0) ? rawVal : 0;
+                updateMstCalculations(false);
+            });
+
+            // Toggles
+            document.getElementById('chkShowLabels').addEventListener('change', (e) => {
+                showLabels = e.target.checked;
+                updateMstCalculations(false);
+            });
+
+            // Node Search Checklist
+            document.getElementById('searchNodeInput').addEventListener('input', (e) => {
+                filterNodeChecklist(e.target.value.toLowerCase());
+            });
+
+            document.getElementById('btnSelectAll').addEventListener('click', () => {
+                getActiveNodes().forEach(n => selectedNodeIds.add(n.Place_Id));
+                updateChecklistUI();
+                updateMstCalculations(true);
+            });
+
+            document.getElementById('btnDeselectAll').addEventListener('click', () => {
+                selectedNodeIds.clear();
+                updateChecklistUI();
+                updateMstCalculations(false);
+            });
+
+            // CSV Upload & Clear Data
+            document.getElementById('csvFileInput').addEventListener('change', handleCsvUpload);
+            document.getElementById('btnClearData').addEventListener('click', clearAllData);
+
+            // Export CSV Button
+            document.getElementById('btnExportCSV').addEventListener('click', exportMstToCSV);
+        }
+
+        function clearAllData() {
+            allDestinations = [];
+            selectedNodeIds.clear();
+            currentCity = 'ALL';
+            currentCategory = 'ALL';
+            mstEdgesResult = [];
+            document.getElementById('csvFileInput').value = '';
+            document.getElementById('searchNodeInput').value = '';
+
+            populateFilterDropdowns();
+            renderChecklist();
+            updateMstCalculations(false);
+            document.getElementById('emptyMapOverlay').classList.remove('hidden');
+            showToast('Cleared all loaded CSV data');
+        }
+
+        function populateFilterDropdowns() {
+            const citySelect = document.getElementById('selectCity');
+            const catSelect = document.getElementById('selectCategory');
+
+            if (allDestinations.length === 0) {
+                citySelect.innerHTML = `<option value="ALL" selected>No CSV Uploaded</option>`;
+                catSelect.innerHTML = `<option value="ALL" selected>All Categories</option>`;
+                citySelect.disabled = true;
+                catSelect.disabled = true;
+                return;
+            }
+
+            const cities = [...new Set(allDestinations.map(d => d.City).filter(Boolean))].sort();
+            const categories = [...new Set(allDestinations.map(d => d.Category).filter(Boolean))].sort();
+
+            citySelect.innerHTML = `<option value="ALL">All Cities (${allDestinations.length} Points)</option>` +
+                cities.map(c => {
+                    const cnt = allDestinations.filter(d => d.City === c).length;
+                    return `<option value="${escapeHtml(c)}">${escapeHtml(c)} (${cnt} Points)</option>`;
+                }).join('');
+
+            catSelect.innerHTML = `<option value="ALL">All Categories</option>` +
+                categories.map(cat => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`).join('');
+
+            citySelect.disabled = false;
+            catSelect.disabled = false;
+            citySelect.value = currentCity;
+            catSelect.value = currentCategory;
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function getActiveNodes() {
+            let list = (currentCity === 'ALL') ? allDestinations : allDestinations.filter(d => d.City === currentCity);
+            if (currentCategory !== 'ALL') {
+                list = list.filter(d => d.Category === currentCategory);
+            }
+            return list;
+        }
+
+        function renderChecklist() {
+            const container = document.getElementById('nodesChecklist');
+            container.innerHTML = '';
+
+            if (allDestinations.length === 0) {
+                container.innerHTML = `<div class="p-4 text-center text-slate-500 italic">Upload a CSV file to load vertex nodes</div>`;
+                document.getElementById('activeNodeCountBadge').innerText = `0 Active Nodes`;
+                return;
+            }
+
+            const nodes = getActiveNodes();
+            if (nodes.length === 0) {
+                container.innerHTML = `<div class="p-4 text-center text-slate-500 italic">No nodes match current filter</div>`;
+                document.getElementById('activeNodeCountBadge').innerText = `${selectedNodeIds.size} Active Nodes`;
+                return;
+            }
+
+            nodes.forEach(node => {
+                const isChecked = selectedNodeIds.has(node.Place_Id);
+                const item = document.createElement('label');
+                item.className = `flex items-center gap-2 p-1.5 rounded-lg hover:bg-slate-800 cursor-pointer text-xs transition ${isChecked ? 'text-slate-200' : 'text-slate-500'}`;
+                item.innerHTML = `
+                    <input type="checkbox" data-id="${node.Place_Id}" ${isChecked ? 'checked' : ''} class="node-chk rounded accent-emerald-500">
+                    <span class="truncate font-medium flex-1">${escapeHtml(node.Place_Name)}</span>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">${escapeHtml(node.Category)}</span>
+                `;
+                item.querySelector('.node-chk').addEventListener('change', (e) => {
+                    if (e.target.checked) selectedNodeIds.add(node.Place_Id);
+                    else selectedNodeIds.delete(node.Place_Id);
+                    document.getElementById('activeNodeCountBadge').innerText = `${selectedNodeIds.size} Active Nodes`;
+                    updateMstCalculations(false);
+                });
+                container.appendChild(item);
+            });
+
+            document.getElementById('activeNodeCountBadge').innerText = `${selectedNodeIds.size} Active Nodes`;
+        }
+
+        function updateChecklistUI() {
+            document.querySelectorAll('.node-chk').forEach(chk => {
+                const id = parseInt(chk.getAttribute('data-id'));
+                chk.checked = selectedNodeIds.has(id);
+            });
+            document.getElementById('activeNodeCountBadge').innerText = `${selectedNodeIds.size} Active Nodes`;
+        }
+
+        function filterNodeChecklist(query) {
+            const items = document.getElementById('nodesChecklist').children;
+            Array.from(items).forEach(item => {
+                const text = item.innerText.toLowerCase();
+                if (text.includes(query)) {
+                    item.classList.remove('hidden');
+                } else {
+                    item.classList.add('hidden');
+                }
+            });
+        }
+
+        function applyFilterAndRecompute() {
+            const activeNodes = getActiveNodes();
+            selectedNodeIds.clear();
+            activeNodes.forEach(n => selectedNodeIds.add(n.Place_Id));
+            renderChecklist();
+            updateMstCalculations(true);
+        }
+
+        // ==========================================
+        // HAVERSINE FORMULA (Geographic Distance km)
+        // ==========================================
+        function haversineDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            return R * c;
+        }
+
+        // ==========================================
+        // MST COMPUTATION (KRUSKAL DSU)
+        // ==========================================
+        function updateMstCalculations(shouldFitBounds = false) {
+            const selectedNodes = allDestinations.filter(d => selectedNodeIds.has(d.Place_Id));
+            const V = selectedNodes.length;
+
+            if (V < 2) {
+                mstEdgesResult = [];
+                renderMetrics(V, 0, 0, 0, 0);
+                renderTable([]);
+                renderOsmGraph(selectedNodes, []);
+                if (shouldFitBounds && V === 1) fitMapToNodes(selectedNodes);
+                return;
+            }
+
+            let allEdges = [];
+            for (let i = 0; i < V; i++) {
+                for (let j = i + 1; j < V; j++) {
+                    const u = selectedNodes[i];
+                    const v = selectedNodes[j];
+                    const dist = haversineDistance(u.Lat, u.Long, v.Lat, v.Long);
+                    allEdges.push({ u, v, dist });
+                }
+            }
+
+            mstEdgesResult = runKruskal(selectedNodes, allEdges);
+
+            const totalDist = mstEdgesResult.reduce((sum, e) => sum + e.dist, 0);
+            const totalCostJuta = totalDist * costPerKm;
+            const completeGraphEdges = (V * (V - 1)) / 2;
+
+            renderMetrics(V, mstEdgesResult.length, totalDist, totalCostJuta, completeGraphEdges);
+            renderTable(mstEdgesResult);
+            renderOsmGraph(selectedNodes, mstEdgesResult);
+
+            if (shouldFitBounds) {
+                fitMapToNodes(selectedNodes);
+            }
+        }
+
+        function runKruskal(nodes, edges) {
+            edges.sort((a, b) => a.dist - b.dist);
+            const parent = {};
+            nodes.forEach(n => parent[n.Place_Id] = n.Place_Id);
+
+            function find(i) {
+                if (parent[i] === i) return i;
+                return parent[i] = find(parent[i]);
+            }
+
+            function union(i, j) {
+                const rootI = find(i);
+                const rootJ = find(j);
+                if (rootI !== rootJ) {
+                    parent[rootI] = rootJ;
+                    return true;
+                }
+                return false;
+            }
+
+            const mst = [];
+            for (const edge of edges) {
+                if (union(edge.u.Place_Id, edge.v.Place_Id)) {
+                    mst.push(edge);
+                    if (mst.length === nodes.length - 1) break;
+                }
+            }
+            return mst;
+        }
+
+        function renderMetrics(V, E, totalDist, totalCostJuta, completeEdges) {
+            document.getElementById('kpiNodesCount').innerText = V;
+            document.getElementById('kpiEdgesCount').innerText = E;
+            document.getElementById('kpiTotalDist').innerText = totalDist.toFixed(2);
+            
+            let costFormatted = '';
+            if (totalCostJuta >= 1000) {
+                costFormatted = `IDR ${(totalCostJuta / 1000).toFixed(2)}B`;
+            } else {
+                costFormatted = `IDR ${totalCostJuta.toFixed(1)}M`;
+            }
+            document.getElementById('kpiTotalCost').innerText = costFormatted;
+
+            const savingsPercent = completeEdges > 0 ? (((completeEdges - E) / completeEdges) * 100).toFixed(1) : 0;
+            document.getElementById('kpiSavings').innerText = `${savingsPercent}% edges saved`;
+        }
+
+        function renderTable(edges) {
+            const tbody = document.getElementById('mstTableBody');
+            tbody.innerHTML = '';
+            document.getElementById('tableEdgeCount').innerText = edges.length;
+
+            if (edges.length === 0) {
+                const emptyMsg = allDestinations.length === 0
+                    ? 'Upload a CSV file and select at least 2 vertices to compute MST'
+                    : 'Select at least 2 connected vertices to generate an MST';
+                tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-500 italic">${emptyMsg}</td></tr>`;
+                return;
+            }
+
+            edges.forEach((edge, idx) => {
+                const costJuta = edge.dist * costPerKm;
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-800/50 transition";
+                tr.innerHTML = `
+                    <td class="p-2.5 font-bold text-emerald-400">${idx + 1}</td>
+                    <td class="p-2.5 font-sans font-medium text-slate-200">${escapeHtml(edge.u.Place_Name)}</td>
+                    <td class="p-2.5 font-sans font-medium text-slate-200">${escapeHtml(edge.v.Place_Name)}</td>
+                    <td class="p-2.5 text-right font-mono text-amber-300">${edge.dist.toFixed(2)} km</td>
+                    <td class="p-2.5 text-right font-mono text-emerald-400">IDR ${costJuta.toFixed(1)}M</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // ==========================================
+        // RENDER OPENSTREETMAP & GRAPH OVERLAY
+        // ==========================================
+        function renderOsmGraph(nodes = [], mstEdges = []) {
+            if (!osmMap) return;
+
+            mstEdgesLayer.clearLayers();
+            nodesLayer.clearLayers();
+
+            if (nodes.length === 0) return;
+
+            mstEdges.forEach(edge => {
+                const latlngs = [
+                    [edge.u.Lat, edge.u.Long],
+                    [edge.v.Lat, edge.v.Long]
+                ];
+
+                L.polyline(latlngs, {
+                    color: '#059669',
+                    weight: 7,
+                    opacity: 0.25,
+                    interactive: false
+                }).addTo(mstEdgesLayer);
+
+                const polyline = L.polyline(latlngs, {
+                    color: '#059669',
+                    weight: 3.5,
+                    opacity: 0.95
+                }).addTo(mstEdgesLayer);
+
+                const edgePopup = `
+                    <div class="text-xs space-y-1">
+                        <div class="font-bold text-emerald-400">Selected MST Link</div>
+                        <div><b>From:</b> ${escapeHtml(edge.u.Place_Name)}</div>
+                        <div><b>To:</b> ${escapeHtml(edge.v.Place_Name)}</div>
+                        <div><b>Distance:</b> ${edge.dist.toFixed(2)} km</div>
+                        <div><b>Est. Cost:</b> IDR ${(edge.dist * costPerKm).toFixed(1)}M</div>
+                    </div>
+                `;
+                polyline.bindPopup(edgePopup);
+
+                polyline.on('mouseover', function () {
+                    this.setStyle({ color: '#10b981', weight: 5 });
+                });
+                polyline.on('mouseout', function () {
+                    this.setStyle({ color: '#059669', weight: 3.5 });
+                });
+            });
+
+            nodes.forEach(node => {
+                const marker = L.circleMarker([node.Lat, node.Long], {
+                    radius: 7,
+                    fillColor: getCategoryColor(node.Category),
+                    color: '#0f172a',
+                    weight: 2,
+                    opacity: 1,
+                    fillOpacity: 0.95
+                }).addTo(nodesLayer);
+
+                if (showLabels) {
+                    const shortName = node.Place_Name.length > 22
+                        ? node.Place_Name.substring(0, 20) + '...'
+                        : node.Place_Name;
+                    marker.bindTooltip(shortName, {
+                        permanent: true,
+                        direction: 'right',
+                        offset: [8, 0],
+                        className: 'node-label-tooltip'
+                    });
+                }
+
+                const nodePopup = `
+                    <div class="text-xs space-y-1">
+                        <div class="font-bold text-white text-sm">${escapeHtml(node.Place_Name)}</div>
+                        <div class="text-slate-300"><b>Category:</b> ${escapeHtml(node.Category)}</div>
+                        <div class="text-slate-300"><b>City:</b> ${escapeHtml(node.City)}</div>
+                        <div class="text-slate-300"><b>Rating:</b> ⭐ ${node.Rating}</div>
+                        <div class="text-amber-400"><b>Ticket:</b> IDR ${Number(node.Price || 0).toLocaleString('en-US')}</div>
+                        <div class="text-[10px] text-slate-400 font-mono pt-1">${node.Lat.toFixed(5)}, ${node.Long.toFixed(5)}</div>
+                    </div>
+                `;
+                marker.bindPopup(nodePopup);
+            });
+        }
+
+        function fitMapToNodes(customNodes = null) {
+            if (!osmMap) return;
+            const nodes = customNodes || allDestinations.filter(d => selectedNodeIds.has(d.Place_Id));
+            if (nodes.length === 0) return;
+
+            if (nodes.length === 1) {
+                osmMap.setView([nodes[0].Lat, nodes[0].Long], 14);
+                return;
+            }
+
+            const bounds = L.latLngBounds(nodes.map(n => [n.Lat, n.Long]));
+            osmMap.fitBounds(bounds, { padding: [45, 45], maxZoom: 15 });
+        }
+
+        function getCategoryColor(cat) {
+            const palette = ['#f59e0b', '#ec4899', '#10b981', '#06b6d4', '#8b5cf6', '#3b82f6', '#f97316', '#14b8a6'];
+            let hash = 0;
+            for (let i = 0; i < String(cat).length; i++) {
+                hash = String(cat).charCodeAt(i) + ((hash << 5) - hash);
+            }
+            return palette[Math.abs(hash) % palette.length];
+        }
+
+        // ==========================================
+        // CSV PARSER & UPLOAD HANDLING
+        // ==========================================
+        function handleCsvUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                try {
+                    const text = evt.target.result;
+                    const parsedData = parseCSV(text);
+                    if (parsedData.length > 0) {
+                        allDestinations = parsedData;
+                        currentCity = 'ALL';
+                        currentCategory = 'ALL';
+                        selectedNodeIds.clear();
+                        parsedData.forEach(d => selectedNodeIds.add(d.Place_Id));
+
+                        populateFilterDropdowns();
+                        renderChecklist();
+                        document.getElementById('emptyMapOverlay').classList.add('hidden');
+                        updateMstCalculations(true);
+                        showToast(`Loaded ${parsedData.length} destinations from ${file.name}`);
+                    } else {
+                        showToast('Invalid CSV format or missing Lat/Long columns.');
+                    }
+                } catch(err) {
+                    showToast('Failed to process CSV file.');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function parseCSV(text) {
+            const lines = text.trim().split(/\r?\n/).filter(l => l.trim().length > 0);
+            if (lines.length < 2) return [];
+
+            const headers = lines[0].split(',').map(h => h.trim().replace(/^"(.*)"$/, '$1'));
+            
+            const latIdx = headers.findIndex(h => /lat|latitude/i.test(h));
+            const longIdx = headers.findIndex(h => /long|lng|longitude/i.test(h));
+            const nameIdx = headers.findIndex(h => /name|place_name|nama/i.test(h));
+            const cityIdx = headers.findIndex(h => /city|kota/i.test(h));
+            const catIdx = headers.findIndex(h => /cat|category|kategori/i.test(h));
+            const priceIdx = headers.findIndex(h => /price|harga/i.test(h));
+            const ratingIdx = headers.findIndex(h => /rating/i.test(h));
+
+            if (latIdx === -1 || longIdx === -1) return [];
+
+            const results = [];
+            for (let i = 1; i < lines.length; i++) {
+                const cols = lines[i].split(',').map(c => c.trim().replace(/^"(.*)"$/, '$1'));
+                if (cols.length <= Math.max(latIdx, longIdx)) continue;
+
+                const lat = parseFloat(cols[latIdx]);
+                const long = parseFloat(cols[longIdx]);
+                if (isNaN(lat) || isNaN(long)) continue;
+
+                results.push({
+                    Place_Id: i,
+                    Place_Name: nameIdx !== -1 && cols[nameIdx] ? cols[nameIdx] : `Location #${i}`,
+                    Category: catIdx !== -1 && cols[catIdx] ? cols[catIdx] : 'General',
+                    City: cityIdx !== -1 && cols[cityIdx] ? cols[cityIdx] : 'Uploaded',
+                    Price: priceIdx !== -1 ? (parseFloat(cols[priceIdx]) || 0) : 0,
+                    Rating: ratingIdx !== -1 ? (parseFloat(cols[ratingIdx]) || 4.5) : 4.5,
+                    Lat: lat,
+                    Long: long
+                });
+            }
+            return results;
+        }
+
+        // ==========================================
+        // EXPORT MST RESULTS TO CSV
+        // ==========================================
+        function exportMstToCSV() {
+            if (mstEdgesResult.length === 0) {
+                showToast('No MST edges available to export!');
+                return;
+            }
+
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += "No,Origin_Vertex,Destination_Vertex,Distance_km,Estimated_Cost_Million_IDR\n";
+
+            mstEdgesResult.forEach((edge, idx) => {
+                const costJuta = edge.dist * costPerKm;
+                csvContent += `${idx + 1},"${edge.u.Place_Name}","${edge.v.Place_Name}",${edge.dist.toFixed(4)},${costJuta.toFixed(2)}\n`;
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `MST_Results_${currentCity}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('CSV file downloaded successfully!');
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMsg').innerText = msg;
+            toast.classList.remove('hidden');
+            setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
