@@ -64,6 +64,9 @@ Interactive geospatial web application for planning minimum-length and minimum-c
 ### Requirements
 * A modern web browser (Chrome, Edge, Firefox) with internet access to load **OpenStreetMap** map tiles and CDN assets (Leaflet.js, Tailwind CSS, Lucide Icons).
 * **Python 3.x** (or any local HTTP server such as VS Code Live Server).
+```
+python -m http.server 8000
+```
 
 > **Important Note on OpenStreetMap Tiles:** Always serve the application over `http://localhost` rather than opening the `.html` file directly via `file://`. OpenStreetMap's tile usage policy requires an HTTP `Referer` header; opening via `file://` may trigger HTTP `403 Access blocked` on map tiles.
 
