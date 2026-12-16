@@ -16,8 +16,8 @@ Interactive geospatial web application for planning minimum-length and minimum-c
 
 ## 2. Problem Statement
 
-* **The Problem:** Regional tourism boards, destination managers, and infrastructure planners managing dozens to hundreds of attractions across Indonesian cities need to link destinations through physical utility cables, fiber lines, or transit corridors. As the number of destinations $V$ grows, the number of possible pairwise links $\frac{V(V-1)}{2}$ increases quadratically—building excessive links inflates installation costs per kilometer, whereas manual route selection risks leaving attractions isolated or creating wasteful closed loops.
-* **Target Users:** Regional tourism boards, municipal infrastructure planners, and technical evaluators.
+* **The Problem:** Infrastructure planners managing dozens to hundreds of attractions across Indonesian cities need to link destinations through physical utility cables, fiber lines, or transit corridors. As the number of destinations $V$ grows, the number of possible pairwise links $\frac{V(V-1)}{2}$ increases quadratically—building excessive links inflates installation costs per kilometer, whereas manual route selection risks leaving attractions isolated or creating wasteful closed loops.
+* **Target Users:** Municipal infrastructure planners and technical evaluators.
 * **Why a Graph Theory Approach Fits:** Simply sorting pairwise distances from a spreadsheet or running pairwise lookups fails because picking the shortest individual pairs clusters links inside dense urban cores—forming redundant closed cycles—while leaving outer destinations disconnected. Modeling destinations as an undirected weighted graph and computing its **Minimum Spanning Tree (MST)** guarantees global connectivity across all $V$ active destinations using exactly $V - 1$ cycle-free links with the minimum possible total distance and installation cost.
 
 ---
@@ -25,7 +25,7 @@ Interactive geospatial web application for planning minimum-length and minimum-c
 ## 3. Data Explanation
 
 * **Data Source & License:**
-  * **Primary Dataset:** *Indonesia Tourism Destination* (`tourism_with_id.csv` from Kaggle — [aprabowo/indonesia-tourism-destination](https://www.kaggle.com/datasets/aprabowo/indonesia-tourism-destination)).
+  * **Primary Dataset:** *Indonesia Tourism Destination* (`tourism_with_id.csv`) from Kaggle — [aprabowo/indonesia-tourism-destination](https://www.kaggle.com/datasets/aprabowo/indonesia-tourism-destination)).
 * **Size & Format:** Comma-Separated Values (`.csv`):
   * `indonesia_tourism_clean.csv`: **436 valid rows × 8 columns** (cleaned from 437 raw rows × 13 columns).
 * **Fields Used:**
